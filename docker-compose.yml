@@ -1,0 +1,66 @@
+version: "3.9"
+
+services:
+  # ── MongoDB ─────────────────────────────────────────────────────────────────
+  mongo:
+    image: mongo:7
+    container_name: food_pos_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: food_pos
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/init.js:ro
+    ports:
+      - "27017:27017"       # expose for local mongo clients / Compass
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - food_pos_net
+
+  # ── FastAPI Backend ──────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: food_pos_backend
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: food_pos
+      SECRET_KEY: super-secret-change-in-production-min-32-chars
+      DEBUG: "true"
+      ACTIVITY_WINDOW_SECONDS: "300"
+    ports:
+      - "8000:8000"          # FastAPI docs at http://localhost:8000/docs
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - food_pos_net
+    volumes:
+      - ./backend:/app       # hot-reload in dev (uvicorn --reload)
+
+  # ── React / Vite Frontend ────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: food_pos_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"            # App at http://localhost:3000
+    depends_on:
+      - backend
+    networks:
+      - food_pos_net
+
+volumes:
+  mongo_data:
+
+networks:
+  food_pos_net:
+    driver: bridge

@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { box-sizing: border-box; }
+  
+  body {
+    @apply bg-ink-50 text-ink-900 font-body antialiased;
+    background-image: radial-gradient(circle at 20% 20%, rgba(245,158,11,0.04) 0%, transparent 50%),
+                      radial-gradient(circle at 80% 80%, rgba(14,165,233,0.04) 0%, transparent 50%);
+    min-height: 100vh;
+  }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { @apply bg-ink-100; }
+  ::-webkit-scrollbar-thumb { @apply bg-ink-200 rounded-full; }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-2xl border border-ink-100 shadow-sm;
+  }
+
+  .btn {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-xl font-body font-medium text-sm
+           transition-all duration-150 cursor-pointer select-none;
+  }
+  .btn-primary {
+    @apply btn bg-ink-900 text-white hover:bg-ink-800 active:scale-95;
+  }
+  .btn-secondary {
+    @apply btn bg-white text-ink-900 border border-ink-200 hover:bg-ink-50 active:scale-95;
+  }
+  .btn-danger {
+    @apply btn bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 active:scale-95;
+  }
+  .btn-amber {
+    @apply btn bg-amber-500 text-white hover:bg-amber-600 active:scale-95;
+  }
+
+  .input {
+    @apply w-full px-3 py-2 rounded-xl border border-ink-200 bg-white text-ink-900 text-sm
+           font-body placeholder:text-ink-200 focus:outline-none focus:ring-2 focus:ring-amber-400
+           focus:border-transparent transition-all;
+  }
+
+  .label {
+    @apply block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wide;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+  .badge-create  { @apply badge bg-emerald-50 text-emerald-600; }
+  .badge-update  { @apply badge bg-amber-50  text-amber-600; }
+  .badge-delete  { @apply badge bg-rose-50   text-rose-600; }
+}

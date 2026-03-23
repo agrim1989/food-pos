@@ -1,0 +1,23 @@
+version: "3.9"
+
+# Development override — run with:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# Differences from production:
+#   • Frontend uses Vite dev server (hot-reload) instead of nginx
+#   • Backend mounts source for uvicorn --reload
+#   • Both exposed on their native ports
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev      # uses node image, not nginx
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules             # anonymous volume keeps container modules
+    environment:
+      VITE_API_URL: http://localhost:8000/api/v1
+    command: npm run dev
