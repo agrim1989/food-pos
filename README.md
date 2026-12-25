@@ -1,6 +1,9 @@
-# 🍔 Food Ordering POS — Backend SDE Assignment
+# 🍔 Food POS
 
-Full-stack Food POS with audit logging, grouped activity feed, rollback, event-driven logging, and branch-level access control.
+[![CI](https://github.com/agrim1989/food-pos/actions/workflows/ci.yml/badge.svg)](https://github.com/agrim1989/food-pos/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+A full-stack point-of-sale app for multi-branch food outlets. Every change to an item or variant is audited, shown in a grouped activity feed, and can be rolled back in one call.
 
 **Stack:** FastAPI · MongoDB (Beanie ODM) · React 18 · TypeScript · Tailwind CSS · Docker
 
@@ -9,11 +12,12 @@ Full-stack Food POS with audit logging, grouped activity feed, rollback, event-d
 ## Quick Start
 
 ```bash
-cd food-pos-v2
-docker compose down -v              # wipe any old mongo volume
-docker compose build --no-cache    # force clean pip install
-docker compose up
+git clone https://github.com/agrim1989/food-pos.git
+cd food-pos
+docker compose up --build
 ```
+
+To start again with fresh demo data, run `docker compose down -v` first. This deletes the local database.
 
 | Service | URL |
 |---|---|
@@ -26,6 +30,8 @@ docker compose up
 ## Seed Data (auto-loaded on first startup)
 
 ### Users — password: `password` for all
+
+These accounts and the `SECRET_KEY` in `docker-compose.yml` are for local demos only. Change both before deploying.
 
 | Username | Name | Role | Branch Access |
 |---|---|---|---|
@@ -44,17 +50,17 @@ Each branch has: Burgers (2–3), Sides (2), Beverages (2) with Size/Spice/Flavo
 
 ---
 
-## Feature Coverage vs Assignment
+## Features
 
-### ✅ Core Data Model
-| Field | Implemented |
+### Data model
+| Data | Where |
 |---|---|
-| Item: Name, Brand, Category, Product Code, Branch ID | ✅ `models/item.py` |
-| Variant: Name, Selling Price, Cost Price, Quantity, Properties | ✅ `models/variant.py` |
-| Properties as key-value pairs (Size, Spice Level, etc.) | ✅ `VariantProperty` embedded doc |
+| Item: Name, Brand, Category, Product Code, Branch ID | `models/item.py` |
+| Variant: Name, Selling Price, Cost Price, Quantity, Properties | `models/variant.py` |
+| Properties as key-value pairs (Size, Spice Level, etc.) | `VariantProperty` embedded doc |
 
-### ✅ Functional Requirements
-| Requirement | Endpoint |
+### Catalog management
+| Action | Endpoint |
 |---|---|
 | Create Item | `POST /api/v1/items` |
 | Update Item | `PATCH /api/v1/items/{id}` |
@@ -67,7 +73,7 @@ Each branch has: Burgers (2–3), Sides (2), Beverages (2) with Size/Spice/Flavo
 | Remove property | `DELETE /api/v1/variants/{id}/properties/{key}` |
 | Bulk update variants | `PATCH /api/v1/items/{item_id}/variants/bulk` |
 
-### ✅ Audit Logging
+### Audit logging
 Every mutation captures:
 - **User** — `user_id` + `user_name` from JWT
 - **Entity type + ID** — `entity_type` (Item/Variant) + `entity_id`
@@ -75,27 +81,27 @@ Every mutation captures:
 - **Timestamp** — UTC datetime
 - **Request grouping** — `request_id` ties all changes in one HTTP call together
 
-### ✅ Activity Feed
+### Activity feed
 - Groups events by `(user_id, item_id, 5-minute time bucket)`
 - Single MongoDB aggregation pipeline with `$facet` for pagination
 - Human-readable summaries: *"John updated selling_price of Chicken Burger (Regular, Large, XL)"*
 - Filterable by `branch_id`, `user_id`, `item_id`
 
-### ✅ Bonus: Rollback
+### Rollback
 `POST /api/v1/audit/rollback/{request_id}` reverses all changes in a request:
 - UPDATE → restores each attribute to `old_value`
 - CREATE → soft-deletes the entity
 - DELETE → restores `is_deleted = false`
 - Every reversal is itself audited under a new `request_id`
 
-### ✅ Bonus: Event-Driven Architecture
+### Event bus
 `app/services/event_bus.py` — in-process asyncio queue with background consumer:
 - `emit(log)` — non-blocking, ~0ms impact on request latency
 - Consumer batches inserts every 2s or 50 events
 - Graceful shutdown flushes remaining events
 - Current default: synchronous (guaranteed delivery). Switch to `emit()` for async.
 
-### ✅ Bonus: Branch-Level Isolation
+### Branch-level access
 - JWT carries `role` + `allowed_branch_ids`
 - `GET /stores/{id}/branches` filters by role: admins see all, staff see only assigned
 - Login step 2 shows only permitted branches
@@ -229,6 +235,22 @@ The current aggregation pipeline is the foundation for this — it can be run as
 
 ---
 
+## Tests
+
+```bash
+cd backend
+pip install -r requirements.txt
+python -m pytest
+
+cd ../frontend
+npm ci
+npm run build
+```
+
+The backend tests cover change diffing, authentication, and role checks. They don't need MongoDB.
+
+---
+
 ## Project Structure
 
 ```
@@ -241,7 +263,7 @@ backend/
     │   ├── user.py                  # User (bcrypt passwords, roles)
     │   ├── item.py                  # Item document
     │   ├── variant.py               # Variant + VariantProperty
-    │   └── audit_log.py             # AuditLog (★ core design)
+    │   └── audit_log.py             # AuditLog
     ├── db/
     │   ├── database.py              # Motor/Beanie init
     │   └── seeder.py                # Idempotent demo data seeder
@@ -251,8 +273,8 @@ backend/
     │   ├── item_service.py          # Item CRUD + audit emission
     │   ├── variant_service.py       # Variant CRUD + bulk + properties
     │   ├── diff_service.py          # Old→New attribute diff
-    │   ├── rollback_service.py      # Request-level rollback (bonus)
-    │   └── event_bus.py             # Async audit event bus (bonus)
+    │   ├── rollback_service.py      # Request-level rollback
+    │   └── event_bus.py             # Async audit event bus
     ├── schemas/schemas.py
     └── api/v1/endpoints/
         ├── auth.py                  # DB-backed login → JWT
@@ -285,7 +307,13 @@ frontend/
 ## Assumptions
 
 1. **Soft deletes only** — items and variants are never hard-deleted; `is_deleted: true` hides them. This preserves audit trail integrity.
-2. **Properties are free-form** — no schema validation on property keys. The assignment uses "Size", "Spice Level" as examples but any key is accepted.
+2. **Properties are free-form** — no schema validation on property keys. The demo data uses keys such as "Size" and "Spice Level", but any key is accepted.
 3. **One store per deployment** — the seeder creates one store. Multi-tenancy can be added by filtering all queries on `store_id`.
 4. **JWT expiry** — tokens expire in 24 hours. Production should use refresh tokens.
 5. **Bulk update atomicity** — each variant update is an independent `await doc.save()`. A failure mid-batch leaves partial updates. Production would use a MongoDB transaction.
+
+---
+
+## License
+
+[MIT](LICENSE)
